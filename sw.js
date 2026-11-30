@@ -1,5 +1,5 @@
 // tools/prepare-pwa.mjs updates this version and the complete local asset list.
-const CACHE_VERSION='55083895142fbfcc';
+const CACHE_VERSION='233269f7ce675bf9';
 const ASSETS=[
  "css/app.css",
  "data/geometry.json",

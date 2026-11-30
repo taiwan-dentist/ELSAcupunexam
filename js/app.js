@@ -48,7 +48,17 @@ function renderOverview(){
  const search=element('input',{type:'search',id:'overview-search',placeholder:'搜尋穴位名稱或代碼',value:overview.query,autocomplete:'off',autocapitalize:'off',spellcheck:false,maxLength:64,role:'combobox','aria-autocomplete':'list','aria-controls':'overview-matches','aria-expanded':'false',enterKeyHint:'search',oninput:()=>{overview.query=search.value;overview.active=-1;updateOverviewMatches();},onfocus:()=>updateOverviewMatches(),oncompositionstart:()=>{search.dataset.composing='true';},oncompositionend:()=>{delete search.dataset.composing;search.dataset.compositionEnded=String(performance.now());overview.query=search.value;updateOverviewMatches();},onkeydown:event=>{
   if(event.isComposing||event.keyCode===229||search.dataset.composing||performance.now()-Number(search.dataset.compositionEnded??-Infinity)<100)return;
   if(event.key==='Escape'){event.preventDefault();closeOverviewMatches();return;}
-  if(event.key==='ArrowDown'||event.key==='ArrowUp'){event.preventDefault();if($('#overview-matches').hidden)updateOverviewMatches();const n=overview.matches.length;if(!n)return;overview.active=(overview.active+(event.key==='ArrowDown'?1:-1)+n)%n;paintOverviewActive();}
+   if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+    const list=$('#overview-matches');
+    if(list.hidden)updateOverviewMatches();
+    const count=overview.matches.length;
+    if(list.hidden||!count)return;
+    event.preventDefault();
+    const down=event.key==='ArrowDown';
+    if(overview.active<0)overview.active=down?0:count-1;
+    else overview.active=(overview.active+(down?1:-1)+count)%count;
+    paintOverviewActive();
+   }
   if(event.key==='Enter'&&!$('#overview-matches').hidden){event.preventDefault();const point=overview.matches[Math.max(0,overview.active)];if(point)chooseOverviewPoint(point.id);}
  }});
  const groups=[...new Map(eligible.map(point=>[point.meridianCode,point.meridian]))];
@@ -118,7 +128,26 @@ function renderSetup(){
  const scopeField=element('fieldset',{class:'config-section'},element('legend',{},'練習範圍'),element('div',{class:'radio-row'},configOption('scope-mode','all','全部穴位',config.scopeMode==='all',()=>{config.scopeMode='all';updateSetup();}),configOption('scope-mode','custom','自選',config.scopeMode==='custom',()=>{config.scopeMode='custom';updateSetup();})));
  const countField=element('fieldset',{class:'config-section'},element('legend',{},'題數'),element('div',{class:'radio-row'},[10,20].map(count=>configOption('question-count',String(count),count+' 題',config.questionCount===count,()=>{config.questionCount=count;updateSetup();}))));
  const start=button(ready?'開始測驗':'模型載入中…',startExam,'primary config-start');start.id='start-exam';
- const file=element('input',{type:'file',accept:'.json,application/json',hidden:true,onchange:async()=>{const chosen=file.files?.[0];if(!chosen)return;try{if(chosen.size>1000000)throw new Error('檔案超過 1 MB，請選擇範圍 JSON。');const imported=parseScope(await chosen.text(),data);config.selectedPointIds=new Set(imported.selectedPointIds);config.scopeMode='custom';config.questionCount=imported.questionCount;renderSetup();scopeMessage(`已匯入 ${imported.selectedPointIds.length} 個穴位。${imported.unknown?` 略過 ${imported.unknown} 個未知代碼。`:''}${imported.excluded?` 略過 ${imported.excluded} 個不出題點位。`:''}${imported.versionMismatch?' 題庫版本不同，已按目前題庫核對。':''}`);}catch(error){scopeMessage(error.message,true);}finally{file.value='';}}});
+ const file=element('input',{type:'file',accept:'.json,application/json',hidden:true,onchange:async()=>{
+  const chosen=file.files?.[0];
+  if(!chosen)return;
+  const isCurrent=()=>file.isConnected&&file.files?.[0]===chosen;
+  try{
+   if(chosen.size>1000000)throw new Error('檔案超過 1 MB，請選擇範圍 JSON。');
+   const text=await chosen.text();
+   if(!isCurrent())return;
+   const imported=parseScope(text,data);
+   config.selectedPointIds=new Set(imported.selectedPointIds);
+   config.scopeMode='custom';
+   config.questionCount=imported.questionCount;
+   renderSetup();
+   scopeMessage(`已匯入 ${imported.selectedPointIds.length} 個穴位。${imported.unknown?` 略過 ${imported.unknown} 個未知代碼。`:''}${imported.excluded?` 略過 ${imported.excluded} 個不出題點位。`:''}${imported.versionMismatch?' 題庫版本不同，已按目前題庫核對。':''}`);
+  }catch(error){
+   if(isCurrent())scopeMessage(error.message,true);
+  }finally{
+   if(file.files?.[0]===chosen)file.value='';
+  }
+ }});
  const tools=element('div',{class:'import-export'},button('匯入範圍',()=>file.click()),button('匯出範圍',exportScope));
  const search=element('input',{type:'search',id:'point-search',placeholder:'例如：合谷、LI4',autocomplete:'off',oninput:filterPoints});
  const list=element('div',{id:'scope-list'});
